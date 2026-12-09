@@ -18,7 +18,7 @@ function tripYear(trip: Trip) {
   return Number.isFinite(year) ? year : new Date().getFullYear()
 }
 
-export default function FamilyTimeline({ atlasId, onOpenTrip, onAddTrip }: { atlasId: string; onOpenTrip: (tripId: string) => void; onAddTrip: () => void }) {
+export default function FamilyTimeline({ atlasId, onOpenTrip, onAddTrip, hasDraft }: { atlasId: string; hasDraft?: boolean; onOpenTrip: (tripId: string) => void; onAddTrip: () => void }) {
   const [trips, setTrips] = useState<Trip[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -50,7 +50,7 @@ export default function FamilyTimeline({ atlasId, onOpenTrip, onAddTrip }: { atl
         <h1>My Trips</h1>
         <p>Your journeys in date order — a growing record of the places, trips and memories you share.</p>
       </div>
-      <button className="primary-btn timeline-add-btn" type="button" onClick={onAddTrip}>+ Add trip</button>
+      <button className="primary-btn timeline-add-btn" type="button" onClick={onAddTrip}>{hasDraft ? 'Resume trip draft' : '+ Add trip'}</button>
     </div>
 
     {loading ? <p role="status">Loading your trips…</p> : null}
