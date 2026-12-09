@@ -9,10 +9,9 @@ import HomeProfiles from './components/HomeProfiles'
 import MapHub from './components/MapHub'
 import ProfileTripsPanel from './components/ProfileTripsPanel'
 import TripsScreen from './components/TripsScreen'
+import InstallJournekin from './components/InstallJournekin'
 import { LocalStorageTravelRepository } from './lib/LocalStorageTravelRepository'
 import { TravelRepository } from './lib/TravelRepository'
-import { CUSTOMER_ZERO_ATLAS, CUSTOMER_ZERO_PROFILES } from './data/customerZero'
-import { LocalSeedAtlasRepository, LocalSeedProfileRepository } from './lib/LocalSeedRepositories'
 import { supabase } from './lib/supabaseClient'
 import { createCustomerZeroAtlas, getCurrentUserAtlasMembership, type AtlasMembership } from './lib/customerZeroBootstrap'
 import { consumePendingInvitation } from './lib/memberInvitation'
@@ -20,10 +19,6 @@ import { consumePendingConnectionInvitation } from './lib/ConnectionRuntime'
 import { loadSupabaseAtlas, saveCloudMapColour, saveCloudVisited, uploadCloudMedia, type CloudAtlasData } from './lib/SupabaseAtlasRuntime'
 
 const travelRepo: TravelRepository = new LocalStorageTravelRepository()
-const atlasRepo = new LocalSeedAtlasRepository(CUSTOMER_ZERO_ATLAS)
-const profileRepo = new LocalSeedProfileRepository(CUSTOMER_ZERO_PROFILES)
-const atlas = atlasRepo.getAtlas(CUSTOMER_ZERO_ATLAS.id)!
-const fallbackProfiles = profileRepo.getProfiles(atlas.id)
 
 type AppSection = 'home' | 'trips' | 'settings'
 
@@ -32,6 +27,7 @@ export default function App() {
   const [authLoading, setAuthLoading] = useState(true)
   const [membership, setMembership] = useState<AtlasMembership | null>(null)
   const [membershipLoading, setMembershipLoading] = useState(false)
+  const [membershipUserId, setMembershipUserId] = useState<string | null>(null)
   const [membershipError, setMembershipError] = useState<string | null>(null)
   const [isCreatingAtlas, setIsCreatingAtlas] = useState(false)
   const [cloudData, setCloudData] = useState<CloudAtlasData | null>(null)
@@ -43,7 +39,7 @@ export default function App() {
     return params.has('trip') || params.has('newTripPerson') || params.has('newTrip') || params.has('timeline') ? 'trips' : 'home'
   })
   const [newTripPersonId,setNewTripPersonId]=useState<string|null>(()=>new URLSearchParams(window.location.search).get('newTripPerson'))
-  const activeProfiles = cloudData?.profiles || fallbackProfiles
+  const activeProfiles = cloudData?.profiles || []
 
   useEffect(() => {
     let mounted = true
@@ -70,15 +66,15 @@ export default function App() {
   const userId = session?.user.id
   useEffect(() => {
     if (authLoading) return
-    if (!userId) { setMembership(null); setMembershipLoading(false); setMembershipError(null); setSection('home'); return }
+    if (!userId) { setMembership(null); setMembershipUserId(null); setCloudData(null); setMembershipLoading(false); setMembershipError(null); setSection('home'); return }
     let mounted = true
-    setMembershipLoading(true); setMembershipError(null)
+    setMembership(null); setMembershipUserId(null); setCloudData(null); setMembershipLoading(true); setMembershipError(null)
     consumePendingInvitation()
       .then(() => consumePendingConnectionInvitation())
       .then(() => getCurrentUserAtlasMembership())
       .then((currentMembership) => { if (mounted) setMembership(currentMembership) })
       .catch((error: unknown) => { if (mounted) setMembershipError(error instanceof Error ? error.message : 'Could not load your Atlas membership.') })
-      .finally(() => { if (mounted) setMembershipLoading(false) })
+      .finally(() => { if (mounted) { setMembershipUserId(userId); setMembershipLoading(false) } })
     return () => { mounted = false }
   }, [userId, authLoading])
 
@@ -91,7 +87,7 @@ export default function App() {
   }, [membership])
 
   useEffect(() => { const params = new URLSearchParams(window.location.search); const urlProfile = params.get('profile'); if (urlProfile) setProfile(urlProfile) }, [])
-  useEffect(() => { if (profile && !activeProfiles.some((current) => current.id === profile)) { setProfile(null); window.history.replaceState({}, '', window.location.pathname) } }, [activeProfiles, profile])
+  useEffect(() => { if (cloudData && profile && !activeProfiles.some((current) => current.id === profile)) { setProfile(null); window.history.replaceState({}, '', window.location.pathname) } }, [activeProfiles, profile])
 
   const handleSelectProfile = (profileId: string) => { setSection('home'); setProfile(profileId); window.history.pushState({}, '', `?profile=${profileId}`) }
   const handleHome = () => { setProfile(null); setSection('home'); setNewTripPersonId(null); window.history.pushState({}, '', window.location.pathname) }
@@ -104,11 +100,13 @@ export default function App() {
   const handleSignOut = async () => { setProfile(null); setSection('home'); setNewTripPersonId(null); window.history.replaceState({}, '', window.location.pathname); const { error } = await supabase.auth.signOut(); if (error) console.error('Error signing out', error) }
   const handleCreateAtlas = async (details: { atlasName: string; atlasType: 'family' | 'individual'; profileName: string }) => { setIsCreatingAtlas(true); setMembershipError(null); try { setMembership(await createCustomerZeroAtlas({ ...details, mapColour: '#4f86c6' })) } catch (error: unknown) { setMembershipError(error instanceof Error ? error.message : 'Could not create your Atlas.') } finally { setIsCreatingAtlas(false) } }
 
-  if (authLoading) return <main className="auth-loading" role="status">Loading Family Atlas...</main>
+  if (authLoading) return <main className="auth-loading" role="status">Loading Journekin...</main>
   if (!session) return <AuthScreen />
-  if (membershipLoading || cloudLoading) return <main className="auth-loading" role="status">Checking your Family Atlas...</main>
+  if (membershipUserId !== session.user.id || membershipLoading || cloudLoading) return <main className="auth-loading" role="status">Checking your private travel atlas...</main>
   if (membershipError && !membership) return <main className="auth-loading" role="alert"><p>{membershipError}</p></main>
   if (!membership) return <AtlasSetupScreen onCreate={handleCreateAtlas} isCreating={isCreatingAtlas} error={membershipError} onSignOut={handleSignOut} />
+  // Never fall back to another household's bundled/local data after authentication.
+  if (!cloudData || cloudData.atlas.id !== membership.atlasId) return <main className="auth-loading" role="status"><p>{cloudError || 'Loading your private travel atlas…'}</p><button className="secondary-btn" type="button" onClick={() => window.location.reload()}>Retry</button><button className="secondary-btn" type="button" onClick={handleSignOut}>Sign out</button></main>
 
   const activeProfile = activeProfiles.find((current) => current.id === profile)
   const activeNav = section === 'trips' ? 'trips' : section === 'settings' ? 'settings' : profile === membership.profileId ? 'map' : 'home'
@@ -120,8 +118,7 @@ export default function App() {
 
   return <div className="app">
     <AppHeader email={session.user.email} active={activeNav} onHome={handleHome} onMap={handleMyMap} onTrips={handleOpenTrips} onSettings={handleOpenSettings} onSignOut={handleSignOut} />
-    {cloudError && <p className="cloud-error" role="alert">Cloud data could not be loaded. Showing local fallback data. {cloudError}</p>}
-    {section === 'settings' ? <main className="settings-screen"><div className="settings-title"><p className="auth-eyebrow">Family Atlas</p><h1>Settings</h1><p>Manage household access and your wider trusted circle without cluttering your travel pages.</p></div>{membership.role === 'admin' ? <MemberInvitePanel atlasId={membership.atlasId} profiles={activeProfiles} /> : <section className="settings-card"><h2>Household access</h2><p>Only an Atlas administrator can invite another household member.</p></section>}<ConnectionsPanel atlasId={membership.atlasId} /></main> : section === 'trips' ? <TripsScreen key={session.user.id + ':' + membership.atlasId} userId={session.user.id} atlasId={membership.atlasId} profiles={activeProfiles} onBack={handleHome} initialParticipantId={newTripPersonId||undefined} /> : !profile ? <HomeProfiles profiles={activeProfiles} onSelect={handleSelectProfile} groupImage={cloudData?.groupImage} profileImages={cloudData?.profileImages} onUploadImage={cloudData ? uploadImage : undefined} /> : <>
+    {section === 'settings' ? <main className="settings-screen"><div className="settings-title"><p className="auth-eyebrow">Journekin</p><h1>Settings</h1><p>Manage household access and your wider trusted circle without cluttering your travel pages.</p></div>{membership.role === 'admin' ? <MemberInvitePanel atlasId={membership.atlasId} profiles={activeProfiles} /> : <section className="settings-card"><h2>Household access</h2><p>Only an Atlas administrator can invite another household member.</p></section>}<ConnectionsPanel atlasId={membership.atlasId} /><InstallJournekin /></main> : section === 'trips' ? <TripsScreen key={session.user.id + ':' + membership.atlasId} userId={session.user.id} atlasId={membership.atlasId} profiles={activeProfiles} onBack={handleHome} initialParticipantId={newTripPersonId||undefined} /> : !profile ? <HomeProfiles profiles={activeProfiles} onSelect={handleSelectProfile} groupImage={cloudData?.groupImage} profileImages={cloudData?.profileImages} onUploadImage={cloudData ? uploadImage : undefined} /> : <>
       <MapHub profile={profile} personId={activeProfile?.personId} profileName={activeProfile?.name} defaultMapColor={activeProfile?.mapColour} onBack={handleHome} onOpenPlace={handleOpenPlace} travelRepo={travelRepo} cloudVisited={cloudData?.visitedByProfile[profile]} cloudMapColor={activeProfile?.mapColour} onSaveVisited={cloudData ? (visited) => saveCloudVisited(profile, visited) : undefined} onSaveMapColor={cloudData ? async (color) => { await saveCloudMapColour(profile, color); setCloudData((current) => current ? { ...current, profiles: current.profiles.map((item) => item.id === profile ? { ...item, mapColour: color } : item) } : current) } : undefined} />
       <ProfileTripsPanel atlasId={membership.atlasId} personId={activeProfile?.personId} personName={activeProfile?.name || 'Traveller'} onOpenTrip={handleOpenTrip} onAddTrip={handleAddTripForPerson} />
     </>}

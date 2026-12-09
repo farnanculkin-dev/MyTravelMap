@@ -46,7 +46,7 @@ export default function FamilyTimeline({ atlasId, onOpenTrip, onAddTrip, hasDraf
   return <main className="timeline-screen">
     <div className="timeline-title-row">
       <div className="timeline-title">
-        <p className="auth-eyebrow">Family Atlas</p>
+        <p className="auth-eyebrow">Journekin</p>
         <h1>My Trips</h1>
         <p>Your journeys in date order — a growing record of the places, trips and memories you share.</p>
       </div>

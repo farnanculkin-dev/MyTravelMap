@@ -1,6 +1,6 @@
 import { supabase } from './supabaseClient'
 
-const DEVELOP_REVIEW_ORIGIN = 'https://my-travel-map-git-develop-farnanculkin-devs-projects.vercel.app'
+import { emailRedirectOrigin } from './appOrigin'
 
 export type AtlasConnection = {
   id: string
@@ -23,7 +23,7 @@ type ConnectionRow = {
 }
 
 function invitationRedirectUrl(): string {
-  const origin = window.location.hostname.endsWith('.vercel.app') ? DEVELOP_REVIEW_ORIGIN : window.location.origin
+  const origin = emailRedirectOrigin()
   return `${origin}/?connectionInvite=1`
 }
 

@@ -138,3 +138,6 @@ body{font-family:system-ui,-apple-system,Segoe UI,Roboto,'Helvetica Neue',Arial;
   .trips-empty-card{padding:24px 18px}
   .trip-detail{padding:20px 16px}
 }
+
+/* Journekin mobile identity */
+.app-brand{display:inline-flex;align-items:center;gap:8px}.journekin-install{margin:18px 0}.journekin-install .trip-form-help{margin-top:8px;line-height:1.55}.journekin-install button{white-space:normal}

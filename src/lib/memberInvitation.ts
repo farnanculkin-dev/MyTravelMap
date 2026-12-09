@@ -1,4 +1,5 @@
 import { supabase } from './supabaseClient'
+import { emailRedirectOrigin } from './appOrigin'
 
 export async function inviteAtlasMember(atlasId: string, profileKey: string, email: string): Promise<void> {
   const { error } = await supabase.rpc('create_atlas_member_invitation', {
@@ -10,7 +11,7 @@ export async function inviteAtlasMember(atlasId: string, profileKey: string, ema
 
   const { error: emailError } = await supabase.auth.signInWithOtp({
     email: email.trim(),
-    options: { emailRedirectTo: window.location.origin },
+    options: { emailRedirectTo: emailRedirectOrigin() },
   })
   if (emailError) throw new Error(`Invitation was prepared, but the sign-in email could not be sent: ${emailError.message}`)
 }

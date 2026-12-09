@@ -1,7 +1,8 @@
 import { FormEvent, useEffect, useMemo, useState } from 'react'
 import { supabase } from '../lib/supabaseClient'
 
-const DEVELOP_REVIEW_ORIGIN = 'https://my-travel-map-git-develop-farnanculkin-devs-projects.vercel.app'
+import { emailRedirectOrigin } from '../lib/appOrigin'
+import InstallJournekin from './InstallJournekin'
 
 function friendlyAuthError(message: string): string {
   const normalized = message.toLowerCase()
@@ -14,14 +15,6 @@ function friendlyAuthError(message: string): string {
 function isRateLimitError(message: string): boolean {
   const normalized = message.toLowerCase()
   return normalized.includes('rate limit') || normalized.includes('too many') || normalized.includes('email rate')
-}
-
-function getEmailRedirectOrigin(): string {
-  // Vercel's Visit button can open an immutable deployment URL. Those one-off hostnames are
-  // not guaranteed to be allow-listed in Supabase, which can make Auth fall back to localhost.
-  // Always return preview sign-ins to the stable develop alias instead.
-  if (window.location.hostname.endsWith('.vercel.app')) return DEVELOP_REVIEW_ORIGIN
-  return window.location.origin
 }
 
 export default function AuthScreen() {
@@ -55,7 +48,7 @@ export default function AuthScreen() {
     const { error: signInError } = await supabase.auth.signInWithOtp({
       email: email.trim(),
       options: {
-        emailRedirectTo: getEmailRedirectOrigin(),
+        emailRedirectTo: emailRedirectOrigin(),
       },
     })
 
@@ -102,8 +95,9 @@ export default function AuthScreen() {
   return (
     <main className="auth-screen">
       <section className="auth-panel" aria-labelledby="auth-title">
-        <p className="auth-eyebrow">Family Atlas</p>
-        <h1 id="auth-title">Our Family Travel Map</h1>
+        <img src="/journekin-icon.svg" alt="" width="64" height="64" style={{ borderRadius: 16 }} />
+        <h1 id="auth-title">Journekin</h1>
+        <p>A lifetime of journeys. A world of memories.</p>
         {submitted ? (
           <div className="auth-confirmation" role="status">
             <h2>Check your email</h2>
@@ -114,7 +108,7 @@ export default function AuthScreen() {
           </div>
         ) : (
           <form className="auth-form" onSubmit={handleSubmit}>
-            <p>Sign in to continue to your private Family Atlas.</p>
+            <p>Sign in to continue to your private travel atlas.</p>
             <label htmlFor="auth-email">Email address</label>
             <input
               id="auth-email"
@@ -132,6 +126,7 @@ export default function AuthScreen() {
           </form>
         )}
 
+        <InstallJournekin />
         {isDevelopReview && (
           <div className="dev-review-login" aria-label="Development review login">
             <div className="dev-review-divider"><span>Development review</span></div>
