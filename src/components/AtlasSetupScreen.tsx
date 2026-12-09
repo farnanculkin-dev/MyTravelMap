@@ -27,7 +27,7 @@ export default function AtlasSetupScreen({
           <span>Signed in</span>
           <button className="sign-out-btn" type="button" onClick={onSignOut}>Sign out</button>
         </div>
-        <p className="auth-eyebrow">Family Atlas</p>
+        <p className="auth-eyebrow">Journekin</p>
         <h1 id="setup-title">Set up your Atlas</h1>
         <form className="auth-form" onSubmit={handleSubmit}>
           <p>Create your private family space. You can add other profiles later.</p>
