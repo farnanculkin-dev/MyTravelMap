@@ -34,7 +34,7 @@ function blobToDataUrl(blob:Blob):Promise<string>{
 
 function seconds(duration?:string){const value=Number(String(duration||'2s').replace('s',''));return Number.isFinite(value)?Math.max(value,1):2}
 
-export default function GooglePhotosPickerButton({onPicked,disabled}:{onPicked:(photos:{dataUrl:string;filename?:string}[])=>Promise<void>;disabled?:boolean}){
+export default function GooglePhotosPickerButton({onPicked,disabled,maxItems=MAX_PICK_COUNT,onBusyChange}:{onPicked:(photos:{dataUrl:string;filename?:string}[])=>Promise<void>;disabled?:boolean;maxItems?:number;onBusyChange?:(busy:boolean)=>void}){
   const [busy,setBusy]=useState(false)
   const [error,setError]=useState<string|null>(null)
   const popupRef=useRef<Window|null>(null)
@@ -50,7 +50,7 @@ export default function GooglePhotosPickerButton({onPicked,disabled}:{onPicked:(
   }
 
   async function importSelection(token:string){
-    const session=await api(`${PICKER_API}/sessions`,token,{method:'POST',body:JSON.stringify({pickingConfig:{maxItemCount:String(MAX_PICK_COUNT)}})})
+    const session=await api(`${PICKER_API}/sessions`,token,{method:'POST',body:JSON.stringify({pickingConfig:{maxItemCount:String(maxItems)}})})
     if(!session?.id||!session?.pickerUri)throw new Error('Google Photos did not start a picker session.')
     const pickerUrl=`${session.pickerUri}/autoclose`
     popupRef.current=window.open(pickerUrl,'family-atlas-google-photos','popup,width=980,height=760')
@@ -86,17 +86,17 @@ export default function GooglePhotosPickerButton({onPicked,disabled}:{onPicked:(
 
   async function choose(){
     if(!clientId){setError('Google Photos is ready in Family Atlas, but the Google client ID still needs to be configured.');return}
-    setBusy(true);setError(null)
+    setBusy(true);onBusyChange?.(true);setError(null)
     try{
       await loadGoogleIdentityScript()
       if(!window.google?.accounts?.oauth2)throw new Error('Google sign-in is unavailable.')
       await new Promise<void>((resolve,reject)=>{
-        const tokenClient=window.google.accounts.oauth2.initTokenClient({client_id:clientId,scope:GOOGLE_SCOPE,callback:async(response:any)=>{if(response?.error){reject(new Error(response.error_description||response.error));return}try{await importSelection(response.access_token);resolve()}catch(e){reject(e)}}})
+        const tokenClient=window.google.accounts.oauth2.initTokenClient({client_id:clientId,scope:GOOGLE_SCOPE,error_callback:(error:any)=>reject(new Error(error?.type === 'popup_closed' ? 'Google sign-in was cancelled.' : 'Google sign-in could not open. Please allow pop-ups and retry.')),callback:async(response:any)=>{if(response?.error){reject(new Error(response.error_description||response.error));return}try{await importSelection(response.access_token);resolve()}catch(e){reject(e)}}})
         tokenClient.requestAccessToken({prompt:''})
       })
     }catch(e){setError(e instanceof Error?e.message:'Google Photos could not be opened.')}
-    finally{setBusy(false)}
+    finally{setBusy(false);onBusyChange?.(false)}
   }
 
-  return <div className="google-photos-picker"><button className="secondary-btn" type="button" disabled={disabled||busy} onClick={()=>void choose()}>{busy?'Importing…':'Choose from Google Photos'}</button>{error&&<p className="auth-error">{error}</p>}<p className="trip-form-help">Select several photos in one Google Photos session. Family Atlas imports only the photos you choose.</p></div>
+  return <div className="google-photos-picker"><button className="secondary-btn" type="button" disabled={disabled||busy} onClick={()=>void choose()}>{busy?'Importing…':'Choose from Google Photos'}</button>{error&&<p className="auth-error">{error}</p>}<p className="trip-form-help">{maxItems === 1 ? 'Choose one photo from Google Photos.' : 'Select several photos in one Google Photos session.'} Journekin imports only the photos you choose.</p></div>
 }
