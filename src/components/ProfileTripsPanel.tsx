@@ -1,10 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react'
 import type { Trip } from '../domain'
-import countries from '../data/countries.json'
+import { destinationName, destinationFor } from '../data/destinations'
 import { loadTrips } from '../lib/TripRuntime'
 
-type Country = { id: string; name: string }
-const countryNames = new Map((countries as Country[]).map((country) => [country.id, country.name]))
 
 function tripDateLabel(trip: Trip): string {
   if (trip.startDate && trip.endDate) return `${trip.startDate} – ${trip.endDate}`
@@ -57,7 +55,7 @@ export default function ProfileTripsPanel({ atlasId, personId, personName, onOpe
               <span className="trip-card-label">{trip.visibility === 'private' ? 'Private trip' : 'Family trip'}</span>
               <strong>{trip.title}</strong>
               <span>{tripDateLabel(trip)}</span>
-              {trip.countryIds.length > 0 && <span>{trip.countryIds.map((id) => countryNames.get(id) || id).join(' · ')}</span>}
+              {trip.countryIds.length > 0 && <span>{trip.countryIds.map((id) => destinationName(id)).join(' · ')}</span>}
               <span className="trip-card-people">{trip.participantNames.join(', ')}</span>
               <span className="trip-card-link">Open trip →</span>
             </button>
