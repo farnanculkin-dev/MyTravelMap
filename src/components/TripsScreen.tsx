@@ -6,6 +6,7 @@ import { createTrip, loadTrips, updateTrip } from '../lib/TripRuntime'
 import { deleteTripCoverPhoto, uploadTripCoverPhoto } from '../lib/TripContentRuntime'
 import TripContentPanel from './TripContentPanel'
 import VoiceTextarea from './VoiceTextarea'
+import SmartPhotoCapture from './SmartPhotoCapture'
 import FamilyTimeline from './FamilyTimeline'
 import GooglePhotosPickerButton from './GooglePhotosPickerButton'
 import { compressImage } from '../lib/ImageStorage'
@@ -23,12 +24,13 @@ function tripDateLabel(trip: Trip): string {
 }
 
 
-export default function TripsScreen({ atlasId, userId, profiles, onBack, initialParticipantId }: {
+export default function TripsScreen({ atlasId, userId, profiles, onBack, initialParticipantId, ownPersonId }: {
   atlasId: string
   userId: string
   profiles: Profile[]
   onBack: () => void
   initialParticipantId?: string
+  ownPersonId?: string
 }) {
   const initialParams = new URLSearchParams(window.location.search)
   const initialPerson = initialParticipantId || initialParams.get('newTripPerson') || ''
@@ -178,5 +180,6 @@ export default function TripsScreen({ atlasId, userId, profiles, onBack, initial
 
   if (showCreate) return <main className="trips-screen"><div className="trips-header"><button className="back-btn" type="button" onClick={() => { setShowCreate(false); window.history.replaceState({}, '', '?timeline=1') }}>← My Trips</button></div><div className="trips-title"><p className="auth-eyebrow">Journekin</p><h1>Add Trip</h1><p>Add the journey now; photos, places and memories can be built up over time.</p></div>{error && <p className="auth-error trip-error" role="alert">{error}</p>}{renderTripForm('create')}</main>
 
-  return <FamilyTimeline atlasId={atlasId} hasDraft={hasCreateDraft} onOpenTrip={openTrip} onAddTrip={() => { loadForm(newKey, emptyTripDraft(initialPerson)); setShowCreate(true); window.history.replaceState({}, '', `${window.location.pathname}?newTrip=1`) }} />
+  return <><div className="trips-screen" style={{paddingBottom:0}}><SmartPhotoCapture atlasId={atlasId} trips={trips.filter(t=>Boolean(ownPersonId && t.participantIds.includes(ownPersonId)))} onSaved={openTrip}/></div><FamilyTimeline atlasId={atlasId} hasDraft={hasCreateDraft} onOpenTrip={openTrip} onAddTrip={() => { loadForm(newKey, emptyTripDraft(initialPerson)); setShowCreate(true); window.history.replaceState({}, '', `${window.location.pathname}?newTrip=1`) }} /></>
 }
+
