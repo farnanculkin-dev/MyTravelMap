@@ -31,6 +31,42 @@ const REGION_VIEWS: Record<WorldRegion, { center: [number, number]; zoom: number
   oceania: { center: [-25, 134], zoom: 3 },
 }
 
+// Leaflet uses planar Web Mercator; a GeoJSON edge from +180 to -180
+// otherwise draws a straight line across the entire map. Unwrap each ring
+// independently, align holes with its exterior and duplicate the world copies.
+type Position = number[]
+function unwrapRing(ring: Position[], anchor?: number): Position[] | null {
+  if (ring.length < 4) return null
+  const result: Position[] = []
+  for (const point of ring) {
+    if (!Number.isFinite(point[0]) || !Number.isFinite(point[1])) return null
+    const reference = result.length ? result[result.length - 1][0] : (anchor ?? point[0])
+    const lon = point[0] + 360 * Math.round((reference - point[0]) / 360)
+    result.push([lon, point[1]])
+  }
+  // Reject malformed or polar-winding rings instead of drawing a world-wide closing edge.
+  const first = result[0], last = result[result.length - 1]
+  if (Math.abs(first[0] - last[0]) > 1e-6 || Math.abs(first[1] - last[1]) > 1e-6) return null
+  return result
+}
+function mapSafeFeature(feature: any) {
+  const geo = feature.geometry
+  if (!geo || (geo.type !== 'Polygon' && geo.type !== 'MultiPolygon')) return null
+  const polygons: Position[][][] = geo.type === 'Polygon' ? [geo.coordinates] : geo.coordinates
+  const copies: Position[][][] = []
+  for (const polygon of polygons) {
+    const outer = unwrapRing(polygon[0] || [])
+    if (!outer) continue
+    const anchor = outer.reduce((sum, p) => sum + p[0], 0) / outer.length
+    const rings = [outer, ...polygon.slice(1).map(r => unwrapRing(r, anchor)).filter((r): r is Position[] => r !== null)]
+    const normalized = -360 * Math.floor((anchor + 180) / 360)
+    for (const delta of [-360, 0, 360]) {
+      copies.push(rings.map(r => r.map(([lon, lat]) => [lon + normalized + delta, lat])))
+    }
+  }
+  return copies.length ? { ...feature, geometry: { type: 'MultiPolygon', coordinates: copies } } : null
+}
+
 function loadLeaflet(): Promise<LeafletApi> {
   const existing = (window as any).L
   if (existing) return Promise.resolve(existing)
@@ -77,6 +113,7 @@ export default function DetailedWorldMapCanvas({
   const mapRef = useRef<any>(null)
   const overlayRef = useRef<any>(null)
   const [mapError, setMapError] = React.useState<string | null>(null)
+  const [mapReady, setMapReady] = React.useState(false)
   const [zoomLevel, setZoomLevel] = React.useState(REGION_VIEWS.world.zoom)
 
   useEffect(() => {
@@ -130,6 +167,7 @@ export default function DetailedWorldMapCanvas({
 
       overlayRef.current = L.layerGroup().addTo(map)
       mapRef.current = map
+      setMapReady(true)
       const preset = REGION_VIEWS[region]
       map.setView(preset.center, preset.zoom, { animate: false })
       setZoomLevel(preset.zoom)
@@ -163,20 +201,20 @@ export default function DetailedWorldMapCanvas({
 
     const featureCollection = {
       type: 'FeatureCollection',
-      features: features.filter((feature) => countryByFeatureId.has(feature.id)),
+      features: features.filter((feature) => countryByFeatureId.has(feature.id)).map(mapSafeFeature).filter(Boolean),
     }
 
     const closeDetailView = zoomLevel >= COUNTRY_DETAIL_ZOOM
 
-    L.geoJSON(featureCollection, {
+    if (!closeDetailView) L.geoJSON(featureCollection, {
       style: (feature: any) => {
         const meta = feature ? countryByFeatureId.get(feature.id) : undefined
         const visited = meta ? isVisited(meta) : false
         return {
           color: visited ? '#58716e' : '#829795',
-          weight: closeDetailView ? 0.45 : (visited ? 0.9 : 0.55),
+          weight: visited ? 0.9 : 0.55,
           fillColor: visited ? mapColor : '#ffffff',
-          fillOpacity: closeDetailView ? 0 : (visited ? 0.28 : 0.01),
+          fillOpacity: visited ? 0.28 : 0.01,
         }
       },
       onEachFeature: (mapFeature: any, layer: any) => {
@@ -202,7 +240,7 @@ export default function DetailedWorldMapCanvas({
         marker.on('click', () => onOpenPlace(place.tripId!, place.id))
       }
     })
-  }, [countryByFeatureId, features, isVisited, mapColor, onOpenPlace, onToggleCountry, placeMarkers, zoomLevel])
+  }, [mapReady, countryByFeatureId, features, isVisited, mapColor, onOpenPlace, onToggleCountry, placeMarkers, zoomLevel])
 
   return (
     <div className="detailed-world-map-shell">
@@ -212,3 +250,4 @@ export default function DetailedWorldMapCanvas({
     </div>
   )
 }
+
