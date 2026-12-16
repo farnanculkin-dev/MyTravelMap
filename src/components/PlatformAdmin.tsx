@@ -23,10 +23,11 @@ export default function PlatformAdmin() {
   const [email,setEmail] = useState('')
   const [sending,setSending] = useState(false)
   const [notice,setNotice] = useState('')
-  const [overview,setOverview] = useState<Overview|null>(null)
+  const [snapshot,setOverview] = useState<{userId:string;data:Overview}|null>(null)
   const [error,setError] = useState('')
   const [refresh,setRefresh] = useState(0)
   const userId=session?.user.id
+  const overview=snapshot&&snapshot.userId===userId?snapshot.data:null
   useEffect(()=>{
     document.title='Journekin | Administration'
     // The operator portal must not advertise itself as the consumer mobile app.
@@ -50,7 +51,7 @@ export default function PlatformAdmin() {
       if(!alive)return
       if(error){setError(error.code==='42501'?'This account is not a platform administrator.':'The administration service is unavailable. Try again.');return}
       if(!data||typeof data.registered_accounts!=='number'){setError('The administration service returned an invalid response.');return}
-      setOverview(data as Overview)
+      setOverview({userId,data:data as Overview})
     },()=>{if(alive)setError('The administration service is unavailable. Try again.')})
     return()=>{alive=false}
   },[userId,refresh])
