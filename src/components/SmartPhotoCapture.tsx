@@ -3,7 +3,7 @@ import { feature } from 'topojson-client'
 import * as d3 from 'd3-geo'
 import type { Trip } from '../domain'
 import { canonicalCountry } from '../lib/PassportRuntime'
-import { localDate, readJpegExif, stripPhotoMetadata, suggestTrip, type PhotoCoordinates } from '../lib/PhotoLocation'
+import { localDate, readJpegExif, suggestTrip, type PhotoCoordinates } from '../lib/PhotoLocation'
 import { supabase } from '../lib/supabaseClient'
 import { uploadTripPhoto } from '../lib/TripContentRuntime'
 import { passportCountries } from '../data/passportCountries'
@@ -87,15 +87,15 @@ export default function SmartPhotoCapture({atlasId,trips,onSaved}:{atlasId:strin
     if(!file||!trips.some(t=>t.id===selected)||busy||googleBusy)return
     setBusy(true);setMessage('')
     try{
-      // Re-encode the photo to remove embedded GPS, including when permission was declined.
-      const photo=await stripPhotoMetadata(file)
+      // The shared upload routine strips GPS and other embedded metadata before storage.
+      const photo=await new Promise<string>((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result));reader.onerror=()=>reject(new Error('Could not read the selected photo.'));reader.readAsDataURL(file)})
       await uploadTripPhoto({atlasId,tripId:selected,dataUrl:photo,caption:savePlace&&locationLabel?locationLabel:undefined})
       const id=selected;reset();onSaved(id)
     }catch(e){setMessage(e instanceof Error?e.message:'Could not upload photo. Try again.');setBusy(false)}
   }
   if(!open)return <button type="button" className="secondary-btn" onClick={()=>setOpen(true)}>📷 Add photo to a trip</button>
   return <section className="settings-card" style={{margin:'16px 0'}}><h2>Add a travel photo</h2>
-    <p>Use your camera or choose a photo. Location is optional and only used on this device to suggest a matching trip; exact GPS is not uploaded.</p>
+    <p>Use your camera or choose a photo. Location is optional and only used on this device to suggest a matching trip. New photos are resized to a maximum of 2400 pixels and embedded metadata, including GPS, is removed before upload.</p>
     <div className="trip-media-actions">
       <label className="secondary-btn">Take photo<input type="file" accept="image/*" capture="environment" disabled={busy||googleBusy} onChange={e=>choose(e.target.files?.[0],true)}/></label>
       <label className="secondary-btn">Choose existing photo<input type="file" accept="image/*" disabled={busy||googleBusy} onChange={e=>choose(e.target.files?.[0],false)}/></label>
