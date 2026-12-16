@@ -11,6 +11,7 @@ import ProfileTripsPanel from './components/ProfileTripsPanel'
 import TripsScreen from './components/TripsScreen'
 import PassportScreen from './components/PassportScreen'
 import InstallJournekin from './components/InstallJournekin'
+import UsageMeasurement from './components/UsageMeasurement'
 import { LocalStorageTravelRepository } from './lib/LocalStorageTravelRepository'
 import { TravelRepository } from './lib/TravelRepository'
 import { supabase } from './lib/supabaseClient'
@@ -113,6 +114,7 @@ export default function App() {
 
   const activeProfile = activeProfiles.find((current) => current.id === profile)
   const activeNav = section === 'passport' ? 'passport' : section === 'trips' ? 'trips' : section === 'settings' ? 'settings' : profile === membership.profileId ? 'map' : 'home'
+  const usageFeature = section === 'home' && profile ? 'map' : section
   const uploadImage = async (kind: 'group' | 'profile', profileId: string | undefined, imageData: string) => {
     if (kind === 'group' && membership.role !== 'admin') throw new Error('Only an Atlas administrator can change the group photo.')
     const signedUrl = await uploadCloudMedia({ atlasId: membership.atlasId, profileId, kind, dataUrl: imageData })
@@ -125,6 +127,7 @@ export default function App() {
       <MapHub profile={profile} personId={activeProfile?.personId} profileName={activeProfile?.name} defaultMapColor={activeProfile?.mapColour} onBack={handleHome} onOpenPlace={handleOpenPlace} travelRepo={travelRepo} cloudVisited={cloudData?.visitedByProfile[profile]} cloudMapColor={activeProfile?.mapColour} onSaveVisited={cloudData ? async (visited) => { await saveCloudVisited(profile, visited); setCloudData(current => current ? {...current, visitedByProfile:{...current.visitedByProfile,[profile]:visited}} : current) } : undefined} onSaveMapColor={cloudData ? async (color) => { await saveCloudMapColour(profile, color); setCloudData((current) => current ? { ...current, profiles: current.profiles.map((item) => item.id === profile ? { ...item, mapColour: color } : item) } : current) } : undefined} />
       <ProfileTripsPanel atlasId={membership.atlasId} personId={activeProfile?.personId} personName={activeProfile?.name || 'Traveller'} onOpenTrip={handleOpenTrip} onAddTrip={handleAddTripForPerson} />
     </>}
+    <UsageMeasurement key={session.user.id} userId={session.user.id} feature={usageFeature} showSettings={section === 'settings'} />
   </div>
 }
 

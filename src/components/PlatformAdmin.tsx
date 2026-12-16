@@ -10,6 +10,12 @@ type Overview = {
   trips: number; trip_photos: number; memories: number
 }
 
+type Analytics = {
+ utc_date:string; opted_in_accounts:number; daily_active_accounts:number; monthly_active_accounts:number
+ prior_week_active_accounts:number; returning_week_accounts:number; active_family_atlases_30d:number
+ features_30d:Record<string,number>
+}
+
 export function isPlatformAdminLocation(location: Pick<Location,'hostname'|'search'>) {
   if (location.hostname === 'admin.journekin.com') return true
   const review = location.hostname === 'my-travel-map-git-develop-farnanculkin-devs-projects.vercel.app'
@@ -25,6 +31,9 @@ export default function PlatformAdmin() {
   const [notice,setNotice] = useState('')
   const [snapshot,setOverview] = useState<{userId:string;data:Overview}|null>(null)
   const [error,setError] = useState('')
+  const [analytics,setAnalytics]=useState<{userId:string;data:Analytics}|null>(null)
+  const [analyticsError,setAnalyticsError]=useState('')
+  const usage=analytics&&analytics.userId===session?.user.id?analytics.data:null
   const [refresh,setRefresh] = useState(0)
   const userId=session?.user.id
   const overview=snapshot&&snapshot.userId===userId?snapshot.data:null
@@ -53,6 +62,17 @@ export default function PlatformAdmin() {
       if(!data||typeof data.registered_accounts!=='number'){setError('The administration service returned an invalid response.');return}
       setOverview({userId,data:data as Overview})
     },()=>{if(alive)setError('The administration service is unavailable. Try again.')})
+    return()=>{alive=false}
+  },[userId,refresh])
+  useEffect(()=>{
+    let alive=true
+    setAnalytics(null);setAnalyticsError('')
+    if(!userId)return
+    supabase.rpc('journekin_admin_analytics').then(({data,error})=>{
+      if(!alive)return
+      if(error||!data||typeof data.daily_active_accounts!=='number'){setAnalyticsError('Usage measurement is unavailable.');return}
+      setAnalytics({userId,data:data as Analytics})
+    },()=>{if(alive)setAnalyticsError('Usage measurement is unavailable.')})
     return()=>{alive=false}
   },[userId,refresh])
   async function signIn(event:React.FormEvent){
@@ -101,7 +121,19 @@ export default function PlatformAdmin() {
           <div className="platform-admin-metrics">{metrics.map(([label,value])=><article key={label}><span>{label}</span><strong>{value.toLocaleString()}</strong></article>)}</div>
           <p>Counts include existing accounts and records. Sign-ins are not monthly active users; actual usage needs a separate measurement baseline.</p>
         </section>
-        <section className="platform-admin-panel"><h2>Analytics and commercial readiness</h2><p>Not measured yet: daily and monthly active users, retention, referrals, acquisition, feature usage, affiliate conversion, revenue and costs. No estimates or placeholder numbers are displayed.</p><p>Private family content, individual travel locations, names and media are not available in this overview. Overview access is audited on the server.</p></section>
+        <section className="platform-admin-panel"><h2>Opt-in usage measurement</h2>
+          {usage?<><p>UTC date: {usage.utc_date}. Counts reflect consenting adult accounts only, not all users. Historical activity before measurement began is unavailable.</p>
+          <div className="platform-admin-metrics">{[
+            ['Opted-in accounts',usage.opted_in_accounts],['Active today (UTC)',usage.daily_active_accounts],['Active · rolling 30 UTC days',usage.monthly_active_accounts],
+            ['Active family atlases · 30 days',usage.active_family_atlases_30d],
+            ['Previous 7-day active accounts',usage.prior_week_active_accounts],
+            ['Returning in latest 7 days',usage.returning_week_accounts]
+          ].map(([label,value])=><article key={label}><span>{label}</span><strong>{value.toLocaleString()}</strong></article>)}</div>
+          <p>Weekly return rate: {usage.prior_week_active_accounts?Math.round(100*usage.returning_week_accounts/usage.prior_week_active_accounts)+'%':'Not available — no prior-week activity'}. Active family atlases use current membership, not historical trip attribution.</p>
+          <h3>Screen reach · 30 days</h3><div className="platform-admin-metrics">{['home','map','trips','passport','settings'].map(feature=><article key={feature}><span>{feature}</span><strong>{(usage.features_30d[feature]||0).toLocaleString()}</strong></article>)}</div>
+          </>:<p role="status">{analyticsError||'Loading measured activity…'}</p>}
+          <p>Not measured yet: acquisition, referrals, signup cohort retention, affiliate conversion, revenue and costs. No estimates are displayed. Private family content is excluded and overview access is audited.</p>
+        </section>
       </>:error?
       <section className="platform-admin-panel"><h2>Access unavailable</h2><p role="alert">{error}</p><button className="secondary-btn" type="button" onClick={()=>setRefresh(r=>r+1)}>Retry</button></section>
       :<p role="status">Verifying platform permissions…</p>}
