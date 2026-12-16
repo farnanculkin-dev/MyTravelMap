@@ -1,4 +1,5 @@
 import { supabase } from './supabaseClient'
+import { stripPhotoMetadata } from './PhotoLocation'
 
 export type TripPlace = { id:string; tripId:string; name:string; category?:string; countryId?:string; note?:string; latitude?:number; longitude?:number }
 export type PersonMapPlace = { id:string; name:string; countryId?:string; latitude?:number; longitude?:number; source:'trip'|'map'; tripId?:string; tripTitle?:string }
@@ -109,13 +110,22 @@ function dataUrlToBlob(dataUrl:string){
   return {blob:new Blob([bytes],{type:mime}),mime,ext:(mime.split('/')[1]||'bin').replace('jpeg','jpg').replace('quicktime','mov')}
 }
 
+// Apply the same location privacy rule to direct uploads and Google Photos imports.
+async function safePhotoDataUrl(dataUrl:string):Promise<string> {
+  const {blob,mime}=dataUrlToBlob(dataUrl)
+  return stripPhotoMetadata(new File([blob],'travel-photo',{type:mime}))
+}
+
 async function uploadTripMedia(input:{atlasId:string;tripId:string;dataUrl:string;caption?:string;mediaKind:'photo'|'video'}) {
-  const {blob,mime,ext}=dataUrlToBlob(input.dataUrl)
+  const {blob,mime,ext}=dataUrlToBlob(input.mediaKind==='photo'?await safePhotoDataUrl(input.dataUrl):input.dataUrl)
   const path=`${input.atlasId}/trips/${input.tripId}/${input.mediaKind}s/${crypto.randomUUID()}.${ext}`
   const {error:ue}=await supabase.storage.from('atlas-media').upload(path,blob,{contentType:mime,upsert:false})
   if(ue) throw new Error(`Could not upload trip ${input.mediaKind}: ${ue.message}`)
   const {error}=await supabase.from('trip_media').insert({trip_id:input.tripId,storage_path:path,caption:input.caption?.trim()||null,media_kind:input.mediaKind})
-  if(error) throw new Error(`Could not save trip ${input.mediaKind}: ${error.message}`)
+  if(error) {
+    await supabase.storage.from('atlas-media').remove([path])
+    throw new Error(`Could not save trip ${input.mediaKind}: ${error.message}`)
+  }
 }
 
 export async function uploadTripPhoto(input:{atlasId:string;tripId:string;dataUrl:string;caption?:string}) {
@@ -127,7 +137,7 @@ export async function uploadTripVideo(input:{atlasId:string;tripId:string;dataUr
 }
 
 export async function uploadTripCoverPhoto(input:{atlasId:string;tripId:string;dataUrl:string}) {
-  const {blob,mime,ext}=dataUrlToBlob(input.dataUrl)
+  const {blob,mime,ext}=dataUrlToBlob(await safePhotoDataUrl(input.dataUrl))
   const path=`${input.atlasId}/trips/${input.tripId}/cover.${ext}`
   const {error:uploadError}=await supabase.storage.from('atlas-media').upload(path,blob,{contentType:mime,upsert:true})
   if(uploadError) throw new Error(`Could not upload trip cover photo: ${uploadError.message}`)
@@ -136,7 +146,7 @@ export async function uploadTripCoverPhoto(input:{atlasId:string;tripId:string;d
 }
 
 export async function uploadMemoryPhoto(input:{atlasId:string;tripId:string;memoryId:string;dataUrl:string}) {
-  const {blob,mime,ext}=dataUrlToBlob(input.dataUrl); const path=`${input.atlasId}/trips/${input.tripId}/memories/${input.memoryId}.${ext}`
+  const {blob,mime,ext}=dataUrlToBlob(await safePhotoDataUrl(input.dataUrl)); const path=`${input.atlasId}/trips/${input.tripId}/memories/${input.memoryId}.${ext}`
   const {error:ue}=await supabase.storage.from('atlas-media').upload(path,blob,{contentType:mime,upsert:true})
   if(ue) throw new Error(`Could not upload memory photo: ${ue.message}`)
   const {error}=await supabase.from('trip_memories').update({photo_path:path}).eq('id',input.memoryId)
