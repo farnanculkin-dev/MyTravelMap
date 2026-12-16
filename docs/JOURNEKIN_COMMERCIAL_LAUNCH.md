@@ -23,3 +23,8 @@ The overview counts existing auth accounts, confirmed accounts, recent registrat
 
 ## Regression and release gate
 Run typecheck, existing scripts/test-journekin.cjs, production build; execute supabase/tests/journekin_admin_foundation.sql as database maintainer after migration and owner bootstrap. Tests roll back their audit entries. Verify ordinary and anonymous access is refused and owner receives only the defined aggregate fields. A passing build is not signed-in device evidence. Do not mark the commercial launch complete until independently verified.
+
+## Authentication release gate (16 December 2026)
+- Retire the shared-backend review-code endpoint: a browser Origin header is not a trusted security boundary, especially for a shortcut that issues tokens to a privileged account. The replacement endpoint always returns HTTP 410 without accessing Auth. Use normal email sign-in on the protected develop preview. Existing sessions are not revoked by this change; audit and rotate any legacy review credentials outside the repository as appropriate.
+- Canonical consumer callback https://journekin.com/; operator callback https://admin.journekin.com/; established develop callback with /?admin=1 for staff; consumer connection invitations append /?connectionInvite=1. Verify exact Supabase allowlist and email delivery before production. Google Photos OAuth must allow the canonical consumer origin; do not broaden to arbitrary origins. Keep operator MFA and actual browser tests as release gates.
+- Run node scripts/test-launch-auth.cjs with the existing mobile and Passport regression scripts. A passing stub test is not a live endpoint test; confirm deployed function version separately.

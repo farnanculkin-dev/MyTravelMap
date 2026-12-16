@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import { supabase } from '../lib/supabaseClient'
+import { adminRedirectUrl } from '../lib/appOrigin'
 import './PlatformAdmin.css'
 
 type Overview = {
@@ -80,7 +81,7 @@ export default function PlatformAdmin() {
     if(sending)return
     setSending(true);setNotice('');setError('')
     try{
-      const redirect=window.location.origin+(window.location.hostname==='admin.journekin.com'?'/':'/?admin=1')
+      const redirect=adminRedirectUrl(window.location.origin)
       const result=await supabase.auth.signInWithOtp({email:email.trim(),options:{shouldCreateUser:false,emailRedirectTo:redirect}})
       // Do not disclose whether an email belongs to an existing account.
       setNotice('If this account is eligible, a sign-in link will arrive by email.')
