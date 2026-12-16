@@ -1,0 +1,11 @@
+.platform-admin{max-width:1080px;margin:auto;padding:clamp(16px,4vw,36px);color:inherit}
+.platform-admin-header,.platform-admin-heading{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.platform-admin-header{margin-bottom:20px}
+.platform-admin-header h1,.platform-admin-heading h2{margin:0}
+.platform-admin-panel{background:#fff;border:1px solid #dfe7e5;border-radius:16px;padding:clamp(16px,3vw,24px);margin-bottom:16px;color:#203a39}
+.platform-admin-panel .auth-form{max-width:420px}
+.platform-admin-metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:12px;margin:18px 0}
+.platform-admin-metrics article{border:1px solid #dfe7e5;border-radius:12px;padding:16px;display:grid;gap:10px;background:#f7faf9}
+.platform-admin-metrics article span{font-size:.9rem;color:#486360}
+.platform-admin-metrics article strong{font-size:clamp(1.7rem,4vw,2.2rem);font-variant-numeric:tabular-nums}
+.platform-admin-panel p{line-height:1.55}
