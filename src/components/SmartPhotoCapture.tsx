@@ -7,6 +7,7 @@ import { localDate, readJpegExif, stripPhotoMetadata, suggestTrip, type PhotoCoo
 import { supabase } from '../lib/supabaseClient'
 import { uploadTripPhoto } from '../lib/TripContentRuntime'
 import { passportCountries } from '../data/passportCountries'
+import GooglePhotosPickerButton from './GooglePhotosPickerButton'
 
 async function countryAt(coords:PhotoCoordinates) {
   // Static public geography: the user's coordinates stay on this device.
@@ -21,6 +22,7 @@ async function countryAt(coords:PhotoCoordinates) {
 export default function SmartPhotoCapture({atlasId,trips,onSaved}:{atlasId:string;trips:Trip[];onSaved:(id:string)=>void}) {
   const [open,setOpen]=useState(false),[file,setFile]=useState<File|null>(null),[date,setDate]=useState(''),[selected,setSelected]=useState('')
   const [coordinates,setCoordinates]=useState<PhotoCoordinates|null>(null),[locationLabel,setLocationLabel]=useState('')
+  const [googleBusy,setGoogleBusy]=useState(false)
   const [message,setMessage]=useState(''),[busy,setBusy]=useState(false),[savePlace,setSavePlace]=useState(false),[preview,setPreview]=useState('')
   const generation=useRef(0)
   useEffect(()=>()=>{generation.current++},[])
@@ -49,7 +51,7 @@ export default function SmartPhotoCapture({atlasId,trips,onSaved}:{atlasId:strin
   }
   async function useExif() {
     if(!file)return
-    const token=++generation.current;setBusy(true);setMessage('')
+    const token=++generation.current;setBusy(true);setMessage('');setCoordinates(null);setSelected('');setLocationLabel('');setSavePlace(false)
     try {
       const metadata=readJpegExif(await file.slice(0,512*1024).arrayBuffer())
       if(token!==generation.current)return
@@ -61,7 +63,7 @@ export default function SmartPhotoCapture({atlasId,trips,onSaved}:{atlasId:strin
   }
   function locate() {
     if(!navigator.geolocation){setMessage('Location is not available on this device. Choose a trip manually.');return}
-    const token=++generation.current;setBusy(true);setMessage('Waiting for your location permission…')
+    const token=++generation.current;setBusy(true);setCoordinates(null);setSelected('');setLocationLabel('');setSavePlace(false);setMessage('Waiting for your location permission…')
     navigator.geolocation.getCurrentPosition(async result=>{
       if(token!==generation.current)return
       try {
@@ -82,7 +84,7 @@ export default function SmartPhotoCapture({atlasId,trips,onSaved}:{atlasId:strin
     generation.current++;setOpen(false);setFile(null);setCoordinates(null);setDate('');setSelected('');setLocationLabel('');setSavePlace(false);setMessage('');setBusy(false)
   }
   async function save(){
-    if(!file||!trips.some(t=>t.id===selected)||busy)return
+    if(!file||!trips.some(t=>t.id===selected)||busy||googleBusy)return
     setBusy(true);setMessage('')
     try{
       // Re-encode the photo to remove embedded GPS, including when permission was declined.
@@ -95,19 +97,20 @@ export default function SmartPhotoCapture({atlasId,trips,onSaved}:{atlasId:strin
   return <section className="settings-card" style={{margin:'16px 0'}}><h2>Add a travel photo</h2>
     <p>Use your camera or choose a photo. Location is optional and only used on this device to suggest a matching trip; exact GPS is not uploaded.</p>
     <div className="trip-media-actions">
-      <label className="secondary-btn">Take photo<input type="file" accept="image/*" capture="environment" disabled={busy} onChange={e=>choose(e.target.files?.[0],true)}/></label>
-      <label className="secondary-btn">Choose existing photo<input type="file" accept="image/*" disabled={busy} onChange={e=>choose(e.target.files?.[0],false)}/></label>
+      <label className="secondary-btn">Take photo<input type="file" accept="image/*" capture="environment" disabled={busy||googleBusy} onChange={e=>choose(e.target.files?.[0],true)}/></label>
+      <label className="secondary-btn">Choose existing photo<input type="file" accept="image/*" disabled={busy||googleBusy} onChange={e=>choose(e.target.files?.[0],false)}/></label>
+      <GooglePhotosPickerButton disabled={busy||googleBusy} maxItems={1} onBusyChange={setGoogleBusy} onPicked={async photos=>{if(!photos[0])return;const blob=await (await fetch(photos[0].dataUrl)).blob();choose(new File([blob],photos[0].filename||'travel-photo',{type:blob.type}),false)}} />
     </div>
     {file&&<div className="trip-form compact"><img src={preview} alt="Selected travel photo" style={{maxWidth:'100%',maxHeight:220,objectFit:'contain'}}/>
-      <label>Date taken<input type="date" value={date} disabled={busy} onChange={e=>{setDate(e.target.value);setSelected('');setLocationLabel('');setSavePlace(false)}}/></label>
-      <div className="trip-media-actions"><button className="secondary-btn" type="button" disabled={busy} onClick={()=>void useExif()}>Use photo location</button><button className="secondary-btn" type="button" disabled={busy} onClick={locate}>Use current location</button>{coordinates&&<button className="secondary-btn" type="button" disabled={busy||!date} onClick={()=>void findAgain()}>Find matching trip</button>}</div>
+      <label>Date taken<input type="date" value={date} disabled={busy||googleBusy} onChange={e=>{setDate(e.target.value);setSelected('');setLocationLabel('');setSavePlace(false)}}/></label>
+      <div className="trip-media-actions"><button className="secondary-btn" type="button" disabled={busy||googleBusy} onClick={()=>void useExif()}>Use photo location</button><button className="secondary-btn" type="button" disabled={busy||googleBusy} onClick={locate}>Use current location</button>{coordinates&&<button className="secondary-btn" type="button" disabled={busy||googleBusy||!date} onClick={()=>void findAgain()}>Find matching trip</button>}</div>
       <p className="trip-form-help">Only use current location if the photo was taken here. Your device may ask for permission.</p>
       {message&&<p role="status">{message}</p>}
-      <label>Save to trip<select value={selected} disabled={busy} onChange={e=>{setSelected(e.target.value);setSavePlace(false);setLocationLabel('')}}><option value="">Choose a trip</option>{trips.map(t=><option key={t.id} value={t.id}>{t.title}{t.startDate?' · '+t.startDate:''}</option>)}</select></label>
+      <label>Save to trip<select value={selected} disabled={busy||googleBusy} onChange={e=>{setSelected(e.target.value);setSavePlace(false);setLocationLabel('')}}><option value="">Choose a trip</option>{trips.map(t=><option key={t.id} value={t.id}>{t.title}{t.startDate?' · '+t.startDate:''}</option>)}</select></label>
       {locationLabel&&<label><input type="checkbox" checked={savePlace} onChange={e=>setSavePlace(e.target.checked)}/> Save the suggested place label ({locationLabel}) with this photo</label>}
       {!trips.length&&<p>Add a trip first, then return to upload your photo.</p>}
-      <button type="button" className="primary-btn" disabled={busy||!selected} onClick={()=>void save()}>{busy?'Working…':'Confirm and upload photo'}</button>
+      <button type="button" className="primary-btn" disabled={busy||googleBusy||!selected} onClick={()=>void save()}>{busy?'Working…':'Confirm and upload photo'}</button>
     </div>}
-    <button className="secondary-btn" type="button" disabled={busy} onClick={reset}>Cancel</button>
+    <button className="secondary-btn" type="button" disabled={busy||googleBusy} onClick={reset}>Cancel</button>
   </section>
 }
