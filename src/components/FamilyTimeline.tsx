@@ -1,9 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react'
-import countries from '../data/countries.json'
+import { destinationName, destinationFor } from '../data/destinations'
 import type { Trip } from '../domain'
 import { loadTrips } from '../lib/TripRuntime'
 
-const countryNames = new Map((countries as { id: string; name: string }[]).map((country) => [country.id, country.name]))
 
 function displayDate(value?: string) {
   if (!value) return ''
@@ -62,7 +61,7 @@ export default function FamilyTimeline({ atlasId, onOpenTrip, onAddTrip, hasDraf
         <h2>{year}</h2>
         <div className="timeline-items">
           {yearTrips.map((trip) => {
-            const locations = trip.countryIds.map((id) => countryNames.get(id) || id).join(' · ')
+            const locations = trip.countryIds.map((id) => destinationName(id)).join(' · ')
             const dates = trip.startDate && trip.endDate
               ? `${displayDate(trip.startDate)} – ${displayDate(trip.endDate)}`
               : displayDate(trip.startDate || trip.endDate)
