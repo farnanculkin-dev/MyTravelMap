@@ -1,6 +1,7 @@
 import React from 'react'
 import { createRoot } from 'react-dom/client'
 import App from './App'
+import PlatformAdmin, { isPlatformAdminLocation } from './components/PlatformAdmin'
 import './styles.css'
 import './trip-content.css'
 import './trip-edit.css'
@@ -16,6 +17,6 @@ if (import.meta.env.DEV) {
 
 createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
-    <App />
+    {isPlatformAdminLocation(window.location) ? <PlatformAdmin /> : <App />}
   </React.StrictMode>
 )
