@@ -15,8 +15,17 @@ if (import.meta.env.DEV) {
   void checkSupabaseConnectivity()
 }
 
+const adminLocation = isPlatformAdminLocation(window.location)
+// Only the canonical consumer origin and the established protected review origin.
+const consumerOrigins = new Set(['https://journekin.com', 'https://my-travel-map-git-develop-farnanculkin-devs-projects.vercel.app'])
+if (!adminLocation && consumerOrigins.has(window.location.origin) && 'serviceWorker' in navigator) {
+  void navigator.serviceWorker.register('/sw.js', { scope: '/', updateViaCache: 'none' }).catch(() => {
+    // Installation support is optional; the ordinary online application still works.
+  })
+}
+
 createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
-    {isPlatformAdminLocation(window.location) ? <PlatformAdmin /> : <App />}
+    {adminLocation ? <PlatformAdmin /> : <App />}
   </React.StrictMode>
 )
